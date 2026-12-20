@@ -135,7 +135,7 @@ make clean
 echo "************************************************"
 echo "********* Building NanoDV NPi firmware *********"
 echo "************************************************"
-cp ~/MMDVM_HS/configs/NanoDV_NPi.h ~/MMDVM_HS/Config.h
+cp ~/MMDVM_HS/configs/NanoDV_NPI.h ~/MMDVM_HS/Config.h
 make -j5
 mv ~/MMDVM_HS/bin/mmdvm_f1.bin ~/MMDVM_HS/bin/nanodv_npi_fw.bin
 make clean
