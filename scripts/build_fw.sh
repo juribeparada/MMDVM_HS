@@ -27,6 +27,9 @@ cd ~/MMDVM_HS/
 make clean
 rm -rf bin/*.bin bin/MD5SUMS.txt
 
+# "make clean" deletes bin/*.hex, so HEX files are kept here until the end
+HEX_TMP=$(mktemp -d)
+
 # Download STM32F10X_Lib (only for binary tools)
 if [ ! -d "./STM32F10X_Lib/utils" ]; then
   git clone https://github.com/juribeparada/STM32F10X_Lib
@@ -56,7 +59,7 @@ echo "********* Building ZUMspot USB firmware *********"
 echo "*************************************************"
 cp ~/MMDVM_HS/configs/ZUMspot_USB.h ~/MMDVM_HS/Config.h
 make -j5 bl
-mv ~/MMDVM_HS/bin/mmdvm_f1bl.hex ~/MMDVM_HS/bin/zumspot_usb_fw.hex
+mv ~/MMDVM_HS/bin/mmdvm_f1bl.hex "$HEX_TMP"/zumspot_usb_fw.hex
 make clean
 
 # Building ZUMspot Duplex
@@ -215,8 +218,13 @@ make clean
 # put default config back.
 cp ~/MMDVM_HS/configs/ZUMspot_Libre.h ~/MMDVM_HS/Config.h
 
+# put the HEX files in bin/ now that no more "make clean" follows
+mv "$HEX_TMP"/*.hex ~/MMDVM_HS/bin/
+rmdir "$HEX_TMP"
+
 cd ~/MMDVM_HS/bin
 md5sum $(ls *.bin *.hex 2>/dev/null) > MD5SUMS.txt
-git add .
-git commit  -a -m 'Updated FW bins'
+# bin/ is ignored by git, so "git commit -a" would commit Config.h instead
+#git add .
+#git commit  -a -m 'Updated FW bins'
 #git push
