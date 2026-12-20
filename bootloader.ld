@@ -16,10 +16,19 @@
  *   Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
+/* Run through the C preprocessor by the Makefile, with the build's Config.h:
+   a board config defining ROM_SIZE (its STM32's flash, e.g. 64K) limits the
+   firmware to what follows the 8K USB bootloader in it. Without it, the size below. */
+#include "Config.h"
+
 /* Memory areas */
 MEMORY
 {
+#if defined(ROM_SIZE)
+	ROM (rx)      : ORIGIN = 0x08002000, LENGTH = ROM_SIZE - 8K   /* FLASH */
+#else
 	ROM (rx)      : ORIGIN = 0x08002000, LENGTH = 120K   /* FLASH */
+#endif
 	RAM (xrw)     : ORIGIN = 0x20000000, LENGTH = 20K    /* Main RAM */
 }
 

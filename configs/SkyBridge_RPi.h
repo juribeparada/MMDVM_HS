@@ -37,6 +37,9 @@
 // 8) BridgeCom SkyBridge HotSpot
 #define SKYBRIDGE_HS
 
+// The STM32's flash (STM32F103C8): the linker keeps the firmware within it
+#define ROM_SIZE 64K
+
 // Enable ADF7021 support:
 #define ENABLE_ADF7021
 

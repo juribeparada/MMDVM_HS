@@ -16,10 +16,19 @@
  *   Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
+/* Run through the C preprocessor by the Makefile, with the build's Config.h:
+   a board config defining ROM_SIZE (its STM32's flash, e.g. 64K) limits the
+   firmware to it. Without it, the size below. */
+#include "Config.h"
+
 /* Memory areas */
 MEMORY
 {
+#if defined(ROM_SIZE)
+	ROM (rx)      : ORIGIN = 0x08000000, LENGTH = ROM_SIZE   /* FLASH */
+#else
 	ROM (rx)      : ORIGIN = 0x08000000, LENGTH = 128K   /* FLASH */
+#endif
 	RAM (xrw)     : ORIGIN = 0x20000000, LENGTH = 20K    /* Main RAM */
 }
 

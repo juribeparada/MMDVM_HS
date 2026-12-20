@@ -39,6 +39,10 @@
 // 9) LoneStar USB Stick ADF7071
 #define LONESTAR_USB
 
+// The STM32's flash: the linker keeps the firmware within it (64K, the
+// smaller of the STM32F103 medium-density parts)
+#define ROM_SIZE 64K
+
 // Enable ADF7021 support:
 #define ENABLE_ADF7021
 

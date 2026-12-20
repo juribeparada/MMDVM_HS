@@ -106,7 +106,7 @@ ifeq ($(OS),Windows_NT)
 	DFU_UTIL=./$(F1_LIB_PATH)/utils/win/dfu-util.exe
 	STM32FLASH=./$(F1_LIB_PATH)/utils/win/stm32flash.exe
 else
-	CLEANCMD=rm -f $(OBJ_F1BL) $(OBJ_F4) $(OBJ_F7) $(BINDIR)/*.hex $(BINDIR)/mmdvm_f1.bin $(BINDIR)/mmdvm_f1bl.bin $(BINDIR)/mmdvm_f1nobl.bin $(BINDIR)/*.elf
+	CLEANCMD=rm -f $(OBJ_F1BL) $(OBJDIR_F1)/*.ld $(OBJ_F4) $(OBJ_F7) $(BINDIR)/*.hex $(BINDIR)/mmdvm_f1.bin $(BINDIR)/mmdvm_f1bl.bin $(BINDIR)/mmdvm_f1nobl.bin $(BINDIR)/*.elf
 	MDDIRS=mkdir $@
 
 	ifeq ($(shell uname -s),Linux)
@@ -125,6 +125,11 @@ else
 				ST_FLASH_OPTS= 
 		  endif
 			STM32FLASH=./$(F1_LIB_PATH)/utils/linux64/stm32flash
+		else ifeq ($(shell uname -m),aarch64)
+            DFU_RST=./$(F1_LIB_PATH)/utils/rpi32/upload-reset
+            DFU_UTIL=./$(F1_LIB_PATH)/utils/rpi32/dfu-util
+            ST_FLASH=./$(F1_LIB_PATH)/utils/rpi32/st-flash
+            STM32FLASH=./$(F1_LIB_PATH)/utils/rpi32/stm32flash
 		else ifeq ($(shell uname -m),armv7l)
 			DFU_RST=./$(F1_LIB_PATH)/utils/rpi32/upload-reset
 			DFU_UTIL=./$(F1_LIB_PATH)/utils/rpi32/dfu-util
@@ -208,15 +213,15 @@ CFLAGS_F7=-c $(MCFLAGS_F7) $(INCLUDES_F7)
 CXXFLAGS_F7=-c $(MCFLAGS_F7) $(INCLUDES_F7)
 
 # Linker flags
-LDFLAGS_F1_N =-T normal.ld $(MCFLAGS_F1) $(INCLUDES_LIBS_F1)
-LDFLAGS_F1_BL =-T bootloader.ld $(MCFLAGS_F1) $(INCLUDES_LIBS_F1)
+LDFLAGS_F1_N =-T $(OBJDIR_F1)/normal.ld $(MCFLAGS_F1) $(INCLUDES_LIBS_F1)
+LDFLAGS_F1_BL =-T $(OBJDIR_F1)/bootloader.ld $(MCFLAGS_F1) $(INCLUDES_LIBS_F1)
 LDFLAGS_F4 =-T stm32f4xx_link.ld $(MCFLAGS_F4) $(INCLUDES_LIBS_F4)
 LDFLAGS_F7 =-T stm32f7xx_link.ld $(MCFLAGS_F7) $(INCLUDES_LIBS_F7)
 
 # Common flags
 CFLAGS=-Os -ffunction-sections -fdata-sections -nostdlib -DCUSTOM_NEW -DNO_EXCEPTIONS -Wno-unused-parameter -nostdlib
 CXXFLAGS=-Os -fno-exceptions -ffunction-sections -fdata-sections -nostdlib -fno-rtti -DCUSTOM_NEW -DNO_EXCEPTIONS -Wno-unused-parameter
-LDFLAGS=-Os --specs=nano.specs --specs=nosys.specs
+LDFLAGS=-Os --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections
 
 # Build Rules
 .PHONY: all release_f1 release_f4 release_f7 hs bl nobl pi-f4 f446 f767 clean
@@ -303,7 +308,14 @@ $(BINDIR)/$(BINBIN_F1BL): $(BINDIR)/$(BINELF_F1BL)
 	$(CP) -O binary $< $@
 	@echo "Objcopy from ELF to BINARY complete!\n"
 
-$(BINDIR)/$(BINELF_F1BL): $(OBJ_F1BL)
+# The F1 linker scripts, with the build's Config.h (its ROM_SIZE); made every
+# build, as Config.h is replaced by a board's config
+$(OBJDIR_F1)/%.ld: %.ld FORCE | $(OBJDIR_F1)
+	$(CC) -E -P -x c -I. $< -o $@
+
+FORCE:
+
+$(BINDIR)/$(BINELF_F1BL): $(OBJ_F1BL) $(OBJDIR_F1)/bootloader.ld
 	$(CXX) $(OBJ_F1BL) $(LDFLAGS) -o $@
 	@echo "Linking complete!\n"
 	$(SIZE) $(BINDIR)/$(BINELF_F1BL)
@@ -316,7 +328,7 @@ $(BINDIR)/$(BINBIN_F1NOBL): $(BINDIR)/$(BINELF_F1NOBL)
 	$(CP) -O binary $< $@
 	@echo "Objcopy from ELF to BINARY complete!\n"
 
-$(BINDIR)/$(BINELF_F1NOBL): $(OBJ_F1BL)
+$(BINDIR)/$(BINELF_F1NOBL): $(OBJ_F1BL) $(OBJDIR_F1)/normal.ld
 	$(CXX) $(OBJ_F1BL) $(LDFLAGS) -o $@
 	@echo "Linking complete!\n"
 	$(SIZE) $(BINDIR)/$(BINELF_F1NOBL)
@@ -329,7 +341,7 @@ $(BINDIR)/$(BINBIN_F1): $(BINDIR)/$(BINELF_F1)
 	$(CP) -O binary $< $@
 	@echo "Objcopy from ELF to BINARY complete!\n"
 
-$(BINDIR)/$(BINELF_F1): $(OBJ_F1)
+$(BINDIR)/$(BINELF_F1): $(OBJ_F1) $(OBJDIR_F1)/normal.ld
 	$(CXX) $(OBJ_F1) $(LDFLAGS) -o $@
 	@echo "Linking complete!\n"
 	$(SIZE) $(BINDIR)/$(BINELF_F1)

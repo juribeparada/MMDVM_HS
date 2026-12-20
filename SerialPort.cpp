@@ -32,6 +32,11 @@ const uint8_t MMDVM_SET_CONFIG   = 0x02U;
 const uint8_t MMDVM_SET_MODE     = 0x03U;
 const uint8_t MMDVM_SET_FREQ     = 0x04U;
 
+// WPSD: how the lights work (see CIO::setLights).
+const uint8_t MMDVM_SET_LIGHTS   = 0x0FU;
+// WPSD: an RX and TX offset for each mode (see setOffsets).
+const uint8_t MMDVM_SET_OFFSETS  = 0x0EU;
+
 const uint8_t MMDVM_CAL_DATA     = 0x08U;
 const uint8_t MMDVM_RSSI_DATA    = 0x09U;
 
@@ -72,6 +77,8 @@ const uint8_t MMDVM_ACK          = 0x70U;
 const uint8_t MMDVM_NAK          = 0x7FU;
 
 const uint8_t MMDVM_SERIAL       = 0x80U;
+// The display port's speed (see setSerialSpeed).
+const uint8_t MMDVM_SERIAL_SPEED = 0x82U;
 
 const uint8_t MMDVM_TRANSPARENT  = 0x90U;
 const uint8_t MMDVM_QSO_INFO     = 0x91U;
@@ -98,6 +105,7 @@ m_ptr(0U),
 m_len(0U),
 m_lastSerialAvail(0),
 m_lastSerialAvailCount(0U),
+m_serialSpeed(0U),
 m_debug(false),
 m_firstCal(false)
 {
@@ -218,7 +226,7 @@ void CSerialPort::getStatus()
 
 void CSerialPort::getVersion()
 {
-  uint8_t reply[132U];
+  uint8_t reply[200U];
 
   reply[0U] = MMDVM_FRAME_START;
   reply[1U] = 0U;
@@ -387,6 +395,13 @@ uint8_t CSerialPort::setConfig(const uint8_t* data, uint8_t length)
       io.ifConf(STATE_M17, true);
     else if(m_pocsagEnable)
       io.ifConf(STATE_POCSAG, true);
+
+    // The set-up resets the radio chip and calibrates its IF filter, which
+    // cuts off whatever is being received. Every receiver starts again and
+    // finds the next sync; one left mid-transmission would read the rest
+    // out of step (D-Star for up to 100 frames, two seconds of bad data).
+    // MMDVMCal sends a config at every frequency step.
+    resetReceivers();
   }
 
   io.start();
@@ -488,6 +503,49 @@ uint8_t CSerialPort::setFreq(const uint8_t* data, uint8_t length)
   }
 
   return io.setFreq(freq_rx, freq_tx, rf_power, pocsag_freq_tx);
+}
+
+void CSerialPort::resetReceivers()
+{
+  dstarRX.reset();
+#if defined(DUPLEX)
+  dmrIdleRX.reset();
+  dmrRX.reset();
+#endif
+  dmrDMORX.reset();
+  ysfRX.reset();
+  p25RX.reset();
+  nxdnRX.reset();
+  m17RX.reset();
+}
+
+// MMDVM_SET_OFFSETS: an RX and a TX offset in Hz for each mode, added to
+// SET_FREQ's frequencies while that mode is on, so a mode whose radios sit
+// a little off the others can be corrected on its own. Six pairs of signed
+// 16-bit little-endian numbers, RX then TX: D-Star, DMR, System Fusion,
+// P25, NXDN, M17. Each at most OFFSET_MAX from the frequency. Like
+// SET_FREQ, it takes effect when the radio is next set up (SET_CONFIG, a
+// mode change, the scan); all zeros is the same as never sent.
+uint8_t CSerialPort::setOffsets(const uint8_t* data, uint8_t length)
+{
+  const MMDVM_STATE modes[] = {STATE_DSTAR, STATE_DMR, STATE_YSF, STATE_P25, STATE_NXDN, STATE_M17};
+  const uint8_t n = sizeof(modes) / sizeof(modes[0]);
+
+  if (length < n * 4U)
+    return 4U;
+
+  int16_t rx[n], tx[n];
+  for (uint8_t i = 0U; i < n; i++) {
+    rx[i] = int16_t(uint16_t(data[i * 4U + 0U]) | (uint16_t(data[i * 4U + 1U]) << 8));
+    tx[i] = int16_t(uint16_t(data[i * 4U + 2U]) | (uint16_t(data[i * 4U + 3U]) << 8));
+    if (rx[i] > OFFSET_MAX || rx[i] < -OFFSET_MAX || tx[i] > OFFSET_MAX || tx[i] < -OFFSET_MAX)
+      return 4U;
+  }
+
+  for (uint8_t i = 0U; i < n; i++)
+    io.setOffsets(modes[i], rx[i], tx[i]);
+
+  return 0U;
 }
 
 void CSerialPort::setMode(MMDVM_STATE modemState)
@@ -603,8 +661,48 @@ void CSerialPort::start()
 
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
   beginInt(3U, SERIAL_REPEATER_BAUD);
+  m_serialSpeed = SERIAL_REPEATER_BAUD;
 #endif
 }
+
+#if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
+// The display port's speed: one of the speeds a Nextion display takes,
+// as 4 bytes, least significant first. It holds until the next GET_VERSION
+// (any host opening the modem) or a reset, which set SERIAL_REPEATER_BAUD.
+uint8_t CSerialPort::setSerialSpeed(const uint8_t* data, uint8_t length)
+{
+  if (length != 4U)
+    return 4U;
+
+  uint32_t speed = data[0U] | (data[1U] << 8) | (uint32_t(data[2U]) << 16) | (uint32_t(data[3U]) << 24);
+
+  switch (speed) {
+    case 9600U:
+    case 19200U:
+    case 38400U:
+    case 57600U:
+    case 115200U:
+      applySerialSpeed(speed);
+      return 0U;
+    default:
+      return 4U;
+  }
+}
+
+void CSerialPort::applySerialSpeed(uint32_t speed)
+{
+  if (speed == m_serialSpeed)
+    return;
+
+  // What was sent at the old speed goes first
+  writeInt(3U, NULL, 0U, true);
+
+  beginInt(3U, speed);
+  m_serialSpeed          = speed;
+  m_lastSerialAvail      = 0;
+  m_lastSerialAvailCount = 0U;
+}
+#endif
 
 void CSerialPort::process()
 {
@@ -640,6 +738,9 @@ void CSerialPort::process()
             break;
 
           case MMDVM_GET_VERSION:
+#if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
+            applySerialSpeed(SERIAL_REPEATER_BAUD);
+#endif
             getVersion();
             break;
 
@@ -661,6 +762,22 @@ void CSerialPort::process()
 
           case MMDVM_SET_FREQ:
             err = setFreq(m_buffer + 3U, m_len - 3U);
+            if (err == 0U)
+              sendACK();
+            else
+              sendNAK(err);
+            break;
+
+          case MMDVM_SET_LIGHTS:
+            err = io.setLights(m_buffer + 3U, m_len - 3U);
+            if (err == 0U)
+              sendACK();
+            else
+              sendNAK(err);
+            break;
+
+          case MMDVM_SET_OFFSETS:
+            err = setOffsets(m_buffer + 3U, m_len - 3U);
             if (err == 0U)
               sendACK();
             else
@@ -959,6 +1076,14 @@ void CSerialPort::process()
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
           case MMDVM_SERIAL:
             writeInt(3U, m_buffer + 3U, m_len - 3U);
+            break;
+
+          case MMDVM_SERIAL_SPEED:
+            err = setSerialSpeed(m_buffer + 3U, m_len - 3U);
+            if (err == 0U)
+              sendACK();
+            else
+              sendNAK(err);
             break;
 #endif
 

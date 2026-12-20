@@ -25,8 +25,8 @@
 
 #define VER_MAJOR       "1"
 #define VER_MINOR       "6"
-#define VER_REV         "1"
-#define VERSION_DATE    "20230526"
+#define VER_REV         "5"
+#define VERSION_DATE    "20261203"
 
 #if defined(ZUMSPOT_ADF7021)
 #define BOARD_INFO      "ZUMspot"
@@ -46,6 +46,8 @@
 #define BOARD_INFO      "SkyBridge"
 #elif defined(LONESTAR_USB)
 #define BOARD_INFO      "LS_USB_STICK"
+#elif defined(MMDVM_HS_HAT_DVM_EuroNode)
+#define BOARD_INFO      "EuroNode"
 #else
 #define BOARD_INFO      "MMDVM_HS"
 #endif
@@ -71,7 +73,18 @@
 
 #define FW_VERSION      "v" VER_MAJOR "." VER_MINOR "." VER_REV " " VERSION_DATE
 
-#define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU"
+// What this build can do beyond upstream MMDVM_HS, for the host to read:
+// "Lights" = it takes MMDVM_SET_LIGHTS (how the lights work, at any time).
+// "ModeOffsets" = it takes MMDVM_SET_OFFSETS (an RX and TX offset per mode).
+// "SerialSpeed" = it takes MMDVM_SERIAL_SPEED (the display port's speed),
+// in builds with a display port.
+#if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
+#define FEATURES        " Lights ModeOffsets SerialSpeed"
+#else
+#define FEATURES        " Lights ModeOffsets"
+#endif
+
+#define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU" FEATURES
 
 #if defined(MADEBYMAKEFILE)
 #include "GitVersion.h"
