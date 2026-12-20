@@ -853,9 +853,36 @@ void CIO::interrupt()
   // possibly this is a design problem of the RF7021 board or too long wires
   // on the breadboard build
   // but normally this will not hurt too much
-  if (clk == last_clk)
+  if (clk == last_clk) {
+    // Two clock edges were serviced by one interrupt (the second edge
+    // arrived before the pending flag was cleared), so the falling edge that
+    // should have put the next bit on the data line was lost. Ignoring it
+    // makes the ADF7021 send the previous bit twice: the TX bit stream slips
+    // by one bit, every following sync word is missed by the receivers, and
+    // after an odd number of slips the 4FSK dibit alignment can stay wrong
+    // across key-ups until the chip is reset.
+    // Do the falling-edge work now instead. If the line is low (rise+fall
+    // merged) the bit is still in time for the next sampling edge; if it is
+    // high (fall+rise merged) the chip has already sampled the old bit, so
+    // this costs one bit error but keeps the stream aligned. Skipped while
+    // the key-up SLE pulse is pending so that its timing is unchanged.
+    if (m_tx && !totx_request) {
+      m_txBuffer.get(bit, m_control);
+      even = !even;
+#if defined(BIDIR_DATA_PIN)
+      if (bit)
+        RXD_pin_write(HIGH);
+      else
+        RXD_pin_write(LOW);
+#else
+      if (bit)
+        TXD_pin(HIGH);
+      else
+        TXD_pin(LOW);
+#endif
+    }
     return;
-  else
+  } else
     last_clk = clk;
 
   // we set the TX bit at TXD low, sampling of ADF7021 happens at rising clock
