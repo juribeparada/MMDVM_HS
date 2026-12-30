@@ -49,6 +49,20 @@ USART2 - TXD PA2  - RXD PA3
 #error "You have to select STM32_USART1_HOST or STM32_USB_HOST, but not both"
 #endif
 
+#if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
+// The serial repeater (display) port's RX pin has the input's pull-up on, so
+// with nothing on the port, or only a cable, it rests at the line's idle
+// level instead of floating. A byte received with a framing error (a break
+// included) or noise is dropped, not passed to the host: a floating or noisy
+// line reads as a stream of breaks, each one a 0x00 byte, and each would be
+// sent to the host as an MMDVM_SERIAL frame. Reading SR, then DR, clears the
+// flags.
+static inline bool serialRptRXBad(USART_TypeDef* usart)
+{
+  return (usart->SR & (USART_FLAG_FE | USART_FLAG_NE)) != 0U;
+}
+#endif
+
 #if defined(STM32_USART1_HOST) || defined(SERIAL_REPEATER_USART1)
 
 extern "C" {
@@ -134,9 +148,14 @@ void USART1_IRQHandler()
   uint8_t c;
 
   if (USART_GetITStatus(USART1, USART_IT_RXNE)) {
+#if defined(SERIAL_REPEATER_USART1)
+    bool bad = serialRptRXBad(USART1);
+#else
+    bool bad = false;
+#endif
     c = (uint8_t) USART_ReceiveData(USART1);
 
-    if (RXSerialfifolevel1() < RX_SERIAL_FIFO_SIZE) {
+    if (!bad && RXSerialfifolevel1() < RX_SERIAL_FIFO_SIZE) {
       RXSerialfifo1[RXSerialfifohead1] = c;
 
       RXSerialfifohead1++;
@@ -192,7 +211,11 @@ void InitUSART1(int speed)
   GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOA, &GPIO_InitStructure);
   
-    GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IN_FLOATING;
+#if defined(SERIAL_REPEATER_USART1)
+  GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IPU;
+#else
+  GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IN_FLOATING;
+#endif
   GPIO_InitStructure.GPIO_Pin   = GPIO_Pin_10;       //  Rx
   GPIO_Init(GPIOA, &GPIO_InitStructure);
 
@@ -329,9 +352,10 @@ void USART2_IRQHandler()
   uint8_t c;
   
   if (USART_GetITStatus(USART2, USART_IT_RXNE)) {
+    bool bad = serialRptRXBad(USART2);
     c = (uint8_t) USART_ReceiveData(USART2);
 
-    if (RXSerialfifolevel2() < RX_SERIAL_FIFO_SIZE) {
+    if (!bad && RXSerialfifolevel2() < RX_SERIAL_FIFO_SIZE) {
       RXSerialfifo2[RXSerialfifohead2] = c;
 
       RXSerialfifohead2++;
@@ -388,7 +412,7 @@ void InitUSART2(int speed)
   GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOA, &GPIO_InitStructure);
   
-  GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IN_FLOATING;
+  GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IPU;
   GPIO_InitStructure.GPIO_Pin   = GPIO_Pin_3;       //  Rx
   GPIO_Init(GPIOA, &GPIO_InitStructure);
 
