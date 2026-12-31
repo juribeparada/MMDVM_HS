@@ -78,10 +78,11 @@
 // "ModeOffsets" = it takes MMDVM_SET_OFFSETS (an RX and TX offset per mode).
 // "SerialSpeed" = it takes MMDVM_SERIAL_SPEED (the display port's speed),
 // in builds with a display port.
+// "dPMR" = it has dPMR (STATE_DPMR, MMDVM_DPMR_*).
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
-#define FEATURES        " Lights ModeOffsets SerialSpeed"
+#define FEATURES        " Lights ModeOffsets SerialSpeed dPMR"
 #else
-#define FEATURES        " Lights ModeOffsets"
+#define FEATURES        " Lights ModeOffsets dPMR"
 #endif
 
 #define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU" FEATURES

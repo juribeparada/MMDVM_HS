@@ -161,7 +161,7 @@ public:
 #endif
   void      start(void);
   void      startInt(void);
-  void      setDeviations(uint8_t dstarTXLevel, uint8_t dmrTXLevel, uint8_t ysfTXLevel, uint8_t p25TXLevel, uint8_t nxdnTXLevel, uint8_t m17TXLevel, uint8_t pocsagTXLevel, bool ysfLoDev);
+  void      setDeviations(uint8_t dstarTXLevel, uint8_t dmrTXLevel, uint8_t ysfTXLevel, uint8_t p25TXLevel, uint8_t nxdnTXLevel, uint8_t m17TXLevel, uint8_t pocsagTXLevel, uint8_t dpmrTXLevel, bool ysfLoDev);
   void      updateCal(void);
 
 #if defined(SEND_RSSI_DATA)
@@ -202,9 +202,9 @@ private:
   uint32_t           m_scanPauseCnt;
   uint8_t            m_scanPos;
   uint8_t            m_TotalModes;
-  MMDVM_STATE        m_Modes[6];
-  int16_t            m_rxOffset[STATE_M17 + 1];  // per mode, Hz (setOffsets)
-  int16_t            m_txOffset[STATE_M17 + 1];
+  MMDVM_STATE        m_Modes[7];
+  int16_t            m_rxOffset[STATE_DPMR + 1]; // per mode, Hz (setOffsets)
+  int16_t            m_txOffset[STATE_DPMR + 1];
   bool               m_ledValue;
 
   // WPSD: the lights (setLights), and what they would show now.

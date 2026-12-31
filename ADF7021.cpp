@@ -49,6 +49,7 @@ uint16_t           m_dmrDev;
 uint16_t           m_ysfDev;
 uint16_t           m_p25Dev;
 uint16_t           m_nxdnDev;
+uint16_t           m_dpmrDev;
 uint16_t           m_m17Dev;
 uint16_t           m_pocsagDev;
 
@@ -214,7 +215,7 @@ void CIO::ifConf(MMDVM_STATE modemState, bool reset)
     m_frequency_tx   = m_pocsag_freq_tx;
     m_frequency_rx   = m_pocsag_freq_tx;
     shifted = true;
-  } else if (modemState > STATE_IDLE && modemState <= STATE_M17 && (m_rxOffset[modemState] != 0 || m_txOffset[modemState] != 0)) {
+  } else if (modemState > STATE_IDLE && modemState <= STATE_DPMR && (m_rxOffset[modemState] != 0 || m_txOffset[modemState] != 0)) {
     frequency_tx_tmp = m_frequency_tx;
     frequency_rx_tmp = m_frequency_rx;
     m_frequency_rx   = uint32_t(int32_t(m_frequency_rx) + m_rxOffset[modemState]);
@@ -273,6 +274,7 @@ void CIO::ifConf(MMDVM_STATE modemState, bool reset)
       AFC_OFFSET = AFC_OFFSET_P25;
       break;
     case STATE_NXDN:
+    case STATE_DPMR:
       AFC_OFFSET = AFC_OFFSET_NXDN;
       break;
     case STATE_M17:
@@ -478,6 +480,7 @@ void CIO::ifConf(MMDVM_STATE modemState, bool reset)
       break;
 
     case STATE_NXDN:
+    case STATE_DPMR:
       // Dev: +1 symb 350 Hz, symb rate = 2400
 
       ADF7021_REG3 = ADF7021_REG3_NXDN;
@@ -496,7 +499,7 @@ void CIO::ifConf(MMDVM_STATE modemState, bool reset)
       ADF7021_REG13 |= (uint32_t) ADF7021_SLICER_TH_NXDN   << 4;   // slicer threshold
 
       ADF7021_REG2 = (uint32_t) 0b10                       << 28;  // invert data (and RC alpha = 0.5)
-      ADF7021_REG2 |= (uint32_t) (m_nxdnDev / div2)        << 19;  // deviation
+      ADF7021_REG2 |= (uint32_t) ((modemState == STATE_DPMR ? m_dpmrDev : m_nxdnDev) / div2) << 19;  // deviation
 #if defined(ADF7021_DISABLE_RC_4FSK)
       ADF7021_REG2 |= (uint32_t) 0b011                     << 4;   // modulation (4FSK)
 #else
@@ -731,6 +734,7 @@ void CIO::ifConf2(MMDVM_STATE modemState)
       break;
 
     case STATE_NXDN:
+    case STATE_DPMR:
       // Dev: +1 symb 350 Hz, symb rate = 2400
 
       ADF7021_REG3 = ADF7021_REG3_NXDN;
@@ -749,7 +753,7 @@ void CIO::ifConf2(MMDVM_STATE modemState)
       ADF7021_REG13 |= (uint32_t) ADF7021_SLICER_TH_NXDN   << 4;   // slicer threshold
 
       ADF7021_REG2 = (uint32_t) 0b10                       << 28;  // invert data (and RC alpha = 0.5)
-      ADF7021_REG2 |= (uint32_t) (m_nxdnDev / div2) << 19;  // deviation
+      ADF7021_REG2 |= (uint32_t) ((modemState == STATE_DPMR ? m_dpmrDev : m_nxdnDev) / div2) << 19;  // deviation
       ADF7021_REG2 |= (uint32_t) 0b111                     << 4;   // modulation (RC 4FSK)
       break;
 
@@ -1012,7 +1016,7 @@ void CIO::setPower(uint8_t power)
   m_power = power >> 2;
 }
 
-void CIO::setDeviations(uint8_t dstarTXLevel, uint8_t dmrTXLevel, uint8_t ysfTXLevel, uint8_t p25TXLevel, uint8_t nxdnTXLevel, uint8_t m17TXLevel, uint8_t pocsagTXLevel, bool ysfLoDev)
+void CIO::setDeviations(uint8_t dstarTXLevel, uint8_t dmrTXLevel, uint8_t ysfTXLevel, uint8_t p25TXLevel, uint8_t nxdnTXLevel, uint8_t m17TXLevel, uint8_t pocsagTXLevel, uint8_t dpmrTXLevel, bool ysfLoDev)
 {
   m_dstarDev = uint16_t((ADF7021_DEV_DSTAR * uint16_t(dstarTXLevel)) / 128U);
   m_dmrDev = uint16_t((ADF7021_DEV_DMR * uint16_t(dmrTXLevel)) / 128U);
@@ -1024,6 +1028,7 @@ void CIO::setDeviations(uint8_t dstarTXLevel, uint8_t dmrTXLevel, uint8_t ysfTXL
 
   m_p25Dev = uint16_t((ADF7021_DEV_P25 * uint16_t(p25TXLevel)) / 128U);
   m_nxdnDev = uint16_t((ADF7021_DEV_NXDN * uint16_t(nxdnTXLevel)) / 128U);
+  m_dpmrDev = uint16_t((ADF7021_DEV_NXDN * uint16_t(dpmrTXLevel)) / 128U);
   m_m17Dev = uint16_t((ADF7021_DEV_M17 * uint16_t(m17TXLevel)) / 128U);
   m_pocsagDev = uint16_t((ADF7021_DEV_POCSAG * uint16_t(pocsagTXLevel)) / 128U);
 }
