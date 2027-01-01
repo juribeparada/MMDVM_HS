@@ -135,6 +135,7 @@ public:
   uint8_t   setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_power, uint32_t pocsag_freq_tx);
   bool      validOffsets(int16_t rx, int16_t tx) const;
   void      setOffsets(MMDVM_STATE modemState, int16_t rx, int16_t tx);
+  void      clearOffsets(void);
   void      setPower(uint8_t power);
   void      setMode(MMDVM_STATE modemState);
   void      setDecode(bool dcd);

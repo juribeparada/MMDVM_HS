@@ -445,6 +445,18 @@ void CIO::setOffsets(MMDVM_STATE modemState, int16_t rx, int16_t tx)
   }
 }
 
+// A host opening the modem starts with no offsets: those of an earlier run
+// would be checked against the new SET_FREQ, and could have it refused before
+// the host gets to send its own. Offsets sent before SET_FREQ are likewise
+// not checked against the earlier run's frequencies.
+void CIO::clearOffsets()
+{
+  for (uint8_t i = 0U; i < sizeof(m_rxOffset) / sizeof(m_rxOffset[0]); i++)
+    m_rxOffset[i] = m_txOffset[i] = 0;
+
+  m_frequencyConfigured = false;
+}
+
 void CIO::setMode(MMDVM_STATE modemState)
 {
   m_shown     = modemState;

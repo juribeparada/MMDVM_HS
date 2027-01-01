@@ -741,6 +741,7 @@ void CSerialPort::process()
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
             applySerialSpeed(SERIAL_REPEATER_BAUD);
 #endif
+            io.clearOffsets();
             getVersion();
             break;
 
