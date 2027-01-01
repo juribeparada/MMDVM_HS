@@ -403,7 +403,7 @@ uint8_t CIO::setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_po
 
   const MMDVM_STATE modes[] = {
     STATE_DSTAR, STATE_DMR, STATE_YSF,
-    STATE_P25, STATE_NXDN, STATE_M17
+    STATE_P25, STATE_NXDN, STATE_M17, STATE_DPMR
   };
 
   for (uint8_t i = 0U; i < sizeof(modes) / sizeof(modes[0]); i++) {
