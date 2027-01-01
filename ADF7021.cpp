@@ -217,8 +217,8 @@ void CIO::ifConf(MMDVM_STATE modemState, bool reset)
   } else if (modemState > STATE_IDLE && modemState <= STATE_M17 && (m_rxOffset[modemState] != 0 || m_txOffset[modemState] != 0)) {
     frequency_tx_tmp = m_frequency_tx;
     frequency_rx_tmp = m_frequency_rx;
-    m_frequency_rx   = uint32_t(int32_t(m_frequency_rx) + m_rxOffset[modemState]);
-    m_frequency_tx   = uint32_t(int32_t(m_frequency_tx) + m_txOffset[modemState]);
+    m_frequency_rx   = uint32_t(int64_t(m_frequency_rx) + int64_t(m_rxOffset[modemState]));
+    m_frequency_tx   = uint32_t(int64_t(m_frequency_tx) + int64_t(m_txOffset[modemState]));
     shifted = true;
   }
 

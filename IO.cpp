@@ -29,6 +29,7 @@ uint8_t     m_power;
 
 CIO::CIO():
 m_started(false),
+m_frequencyConfigured(false),
 m_rxBuffer(1024U),
 m_txBuffer(1024U),
 m_LoDevYSF(false),
@@ -359,36 +360,50 @@ uint8_t CIO::checkZUMspot(uint32_t frequency_rx, uint32_t frequency_tx) {
 }
 #endif
 
-uint8_t CIO::setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_power, uint32_t pocsag_freq_tx)
+// D2RG RF Frequency Guard
+// Copyright (C) 2026 Luc Engelmann (LX1IQ)
+// Validate signed effective frequencies before changing RF state.
+static bool validRFFrequency(uint32_t base, int16_t offset)
 {
-  // Configure power level
-  setPower(rf_power);
+  const int64_t frequency = int64_t(base) + int64_t(offset);
+
+  if (frequency < 0 || frequency > 0xFFFFFFFFLL)
+    return false;
 
 #if !defined(DISABLE_FREQ_CHECK)
-  // Check frequency ranges
-  if( !( ((frequency_rx >= VHF1_MIN)&&(frequency_rx < VHF1_MAX)) || ((frequency_tx >= VHF1_MIN)&&(frequency_tx < VHF1_MAX)) || \
-  ((frequency_rx >= UHF1_MIN)&&(frequency_rx < UHF1_MAX)) || ((frequency_tx >= UHF1_MIN)&&(frequency_tx < UHF1_MAX)) || \
-  ((frequency_rx >= VHF2_MIN)&&(frequency_rx < VHF2_MAX)) || ((frequency_tx >= VHF2_MIN)&&(frequency_tx < VHF2_MAX)) || \
-  ((frequency_rx >= UHF2_MIN)&&(frequency_rx < UHF2_MAX)) || ((frequency_tx >= UHF2_MIN)&&(frequency_tx < UHF2_MAX)) ) )
-    return 4U;
-
-  if( !( ((pocsag_freq_tx >= VHF1_MIN)&&(pocsag_freq_tx < VHF1_MAX)) || \
-  ((pocsag_freq_tx >= UHF1_MIN)&&(pocsag_freq_tx < UHF1_MAX)) || \
-  ((pocsag_freq_tx >= VHF2_MIN)&&(pocsag_freq_tx < VHF2_MAX)) || \
-  ((pocsag_freq_tx >= UHF2_MIN)&&(pocsag_freq_tx < UHF2_MAX)) ) )
-    return 4U;
+  if (!((frequency >= VHF1_MIN && frequency < VHF1_MAX) ||
+        (frequency >= VHF2_MIN && frequency < VHF2_MAX) ||
+        (frequency >= UHF1_MIN && frequency < UHF1_MAX) ||
+        (frequency >= UHF2_MIN && frequency < UHF2_MAX)))
+    return false;
 #endif
 
 #if !defined(DISABLE_FREQ_BAN)
-  // Check banned frequency ranges
-  if( ((frequency_rx >= BAN1_MIN)&&(frequency_rx <= BAN1_MAX)) || ((frequency_tx >= BAN1_MIN)&&(frequency_tx <= BAN1_MAX)) || \
-  ((frequency_rx >= BAN2_MIN)&&(frequency_rx <= BAN2_MAX)) || ((frequency_tx >= BAN2_MIN)&&(frequency_tx <= BAN2_MAX)) )
+  if ((frequency >= BAN1_MIN && frequency <= BAN1_MAX) ||
+      (frequency >= BAN2_MIN && frequency <= BAN2_MAX))
+    return false;
+#endif
+
+  return true;
+}
+
+uint8_t CIO::setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_power, uint32_t pocsag_freq_tx)
+{
+  if (!validRFFrequency(frequency_rx, 0) ||
+      !validRFFrequency(frequency_tx, 0) ||
+      !validRFFrequency(pocsag_freq_tx, 0))
     return 4U;
 
-  if( ((pocsag_freq_tx >= BAN1_MIN)&&(pocsag_freq_tx <= BAN1_MAX)) || \
-  ((pocsag_freq_tx >= BAN2_MIN)&&(pocsag_freq_tx <= BAN2_MAX)) )
-    return 4U;
-#endif
+  const MMDVM_STATE modes[] = {
+    STATE_DSTAR, STATE_DMR, STATE_YSF,
+    STATE_P25, STATE_NXDN, STATE_M17
+  };
+
+  for (uint8_t i = 0U; i < sizeof(modes) / sizeof(modes[0]); i++) {
+    if (!validRFFrequency(frequency_rx, m_rxOffset[modes[i]]) ||
+        !validRFFrequency(frequency_tx, m_txOffset[modes[i]]))
+      return 4U;
+  }
 
 // Check if we have a single, dualband or duplex board
 #if defined(ZUMSPOT_ADF7021) || defined(LONESTAR_USB) || defined(SKYBRIDGE_HS)
@@ -397,12 +412,29 @@ uint8_t CIO::setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_po
   }
 #endif
 
+  // All frequency checks have succeeded.
+  setPower(rf_power);
+
   // Configure frequency
   m_frequency_rx = frequency_rx;
   m_frequency_tx = frequency_tx;
   m_pocsag_freq_tx = pocsag_freq_tx;
+  m_frequencyConfigured = true;
 
   return 0U;
+}
+
+bool CIO::validOffsets(int16_t rx, int16_t tx) const
+{
+  if (rx < -OFFSET_MAX || rx > OFFSET_MAX ||
+      tx < -OFFSET_MAX || tx > OFFSET_MAX)
+    return false;
+
+  // Allow offsets before the first SET_FREQ. The effective
+  // frequencies are validated when SET_FREQ is received.
+  return !m_frequencyConfigured ||
+         (validRFFrequency(m_frequency_rx, rx) &&
+          validRFFrequency(m_frequency_tx, tx));
 }
 
 void CIO::setOffsets(MMDVM_STATE modemState, int16_t rx, int16_t tx)

@@ -79,9 +79,9 @@
 // "SerialSpeed" = it takes MMDVM_SERIAL_SPEED (the display port's speed),
 // in builds with a display port.
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
-#define FEATURES        " Lights ModeOffsets SerialSpeed"
+#define FEATURES        " Lights ModeOffsets SerialSpeed RFGuard"
 #else
-#define FEATURES        " Lights ModeOffsets"
+#define FEATURES        " Lights ModeOffsets RFGuard"
 #endif
 
 #define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU" FEATURES
