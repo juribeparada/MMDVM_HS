@@ -63,7 +63,7 @@ m_int2counter(0U)
   m_srvBuiltInverted = true;
 #endif
   m_srvInverted = m_srvBuiltInverted;
-  for (uint8_t i = 0U; i <= STATE_M17; i++)
+  for (uint8_t i = 0U; i <= STATE_DPMR; i++)
     m_rxOffset[i] = m_txOffset[i] = 0;
 
   Init();
@@ -138,7 +138,7 @@ void CIO::process()
   if (m_started) {
     // Two seconds timeout
     if (m_watchdog >= 19200U) {
-      if (m_modemState == STATE_DSTAR || m_modemState == STATE_DMR || m_modemState == STATE_YSF || m_modemState == STATE_P25 || m_modemState == STATE_NXDN || m_modemState == STATE_M17) {
+      if (m_modemState == STATE_DSTAR || m_modemState == STATE_DMR || m_modemState == STATE_YSF || m_modemState == STATE_P25 || m_modemState == STATE_NXDN || m_modemState == STATE_M17 || m_modemState == STATE_DPMR) {
         m_modemState = STATE_IDLE;
         setMode(m_modemState);
       }
@@ -229,6 +229,9 @@ void CIO::process()
       case STATE_M17:
         m17RX.databit(bit);
         break;
+      case STATE_DPMR:
+        dpmrRX.databit(bit);
+        break;
       default:
         break;
     }
@@ -262,6 +265,10 @@ void CIO::start()
   }
   if(m_m17Enable) {
     m_Modes[m_TotalModes] = STATE_M17;
+    m_TotalModes++;
+  }
+  if(m_dpmrEnable) {
+    m_Modes[m_TotalModes] = STATE_DPMR;
     m_TotalModes++;
   }
 
@@ -439,7 +446,7 @@ bool CIO::validOffsets(int16_t rx, int16_t tx) const
 
 void CIO::setOffsets(MMDVM_STATE modemState, int16_t rx, int16_t tx)
 {
-  if (modemState > STATE_IDLE && modemState <= STATE_M17 && modemState != STATE_POCSAG) {
+  if (modemState > STATE_IDLE && modemState <= STATE_DPMR && modemState != STATE_POCSAG) {
     m_rxOffset[modemState] = rx;
     m_txOffset[modemState] = tx;
   }
@@ -591,8 +598,8 @@ void CIO::serviceLight()
   }
 }
 
-// The mode lights for m_shown. NXDN and M17 share one light on every
-// board; each pin is written once, so neither puts out the other's.
+// The mode lights for m_shown. NXDN, M17 and dPMR share one light on
+// every board; each pin is written once, so none puts out another's.
 void CIO::modeLights()
 {
   bool dstar = false, dmr = false, ysf = false, p25 = false, nxdn = false, pocsag = false;
@@ -605,7 +612,8 @@ void CIO::modeLights()
       case STATE_DMR:    dmr = true; break;
       case STATE_YSF:    ysf = true; break;
       case STATE_P25:    p25 = true; break;
-      case STATE_NXDN:   pair = m_pair[0U]; if (pair == PAIR_OWN) nxdn = true; break;
+      case STATE_NXDN:
+      case STATE_DPMR:   pair = m_pair[0U]; if (pair == PAIR_OWN) nxdn = true; break;
       case STATE_M17:    pair = m_pair[1U]; if (pair == PAIR_OWN) nxdn = true; break;
       case STATE_POCSAG: pair = m_pair[2U]; if (pair == PAIR_OWN) pocsag = true; break;
       default: break;

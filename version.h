@@ -26,7 +26,7 @@
 #define VER_MAJOR       "1"
 #define VER_MINOR       "6"
 #define VER_REV         "6"
-#define VERSION_DATE    "20261220"
+#define VERSION_DATE    "20261230"
 
 #if defined(ZUMSPOT_ADF7021)
 #define BOARD_INFO      "ZUMspot"
@@ -78,10 +78,11 @@
 // "ModeOffsets" = it takes MMDVM_SET_OFFSETS (an RX and TX offset per mode).
 // "SerialSpeed" = it takes MMDVM_SERIAL_SPEED (the display port's speed),
 // in builds with a display port.
+// "dPMR" = it has dPMR (STATE_DPMR, MMDVM_DPMR_*).
 #if defined(SERIAL_REPEATER) || defined(SERIAL_REPEATER_USART1)
-#define FEATURES        " Lights ModeOffsets SerialSpeed RFGuard"
+#define FEATURES        " Lights ModeOffsets SerialSpeed dPMR RFGuard"
 #else
-#define FEATURES        " Lights ModeOffsets RFGuard"
+#define FEATURES        " Lights ModeOffsets dPMR RFGuard"
 #endif
 
 #define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU" FEATURES
