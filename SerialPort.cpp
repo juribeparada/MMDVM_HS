@@ -538,7 +538,7 @@ uint8_t CSerialPort::setOffsets(const uint8_t* data, uint8_t length)
   for (uint8_t i = 0U; i < n; i++) {
     rx[i] = int16_t(uint16_t(data[i * 4U + 0U]) | (uint16_t(data[i * 4U + 1U]) << 8));
     tx[i] = int16_t(uint16_t(data[i * 4U + 2U]) | (uint16_t(data[i * 4U + 3U]) << 8));
-    if (rx[i] > OFFSET_MAX || rx[i] < -OFFSET_MAX || tx[i] > OFFSET_MAX || tx[i] < -OFFSET_MAX)
+    if (!io.validOffsets(rx[i], tx[i]))
       return 4U;
   }
 

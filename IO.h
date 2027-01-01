@@ -133,6 +133,7 @@ public:
   bool      hasTXOverflow(void);
   bool      hasRXOverflow(void);
   uint8_t   setFreq(uint32_t frequency_rx, uint32_t frequency_tx, uint8_t rf_power, uint32_t pocsag_freq_tx);
+  bool      validOffsets(int16_t rx, int16_t tx) const;
   void      setOffsets(MMDVM_STATE modemState, int16_t rx, int16_t tx);
   void      setPower(uint8_t power);
   void      setMode(MMDVM_STATE modemState);
@@ -194,6 +195,7 @@ private:
   uint16_t           m_TX_F_divider;
 
   bool               m_started;
+  bool               m_frequencyConfigured;
   CBitRB             m_rxBuffer;
   CBitRB             m_txBuffer;
   bool               m_LoDevYSF;
